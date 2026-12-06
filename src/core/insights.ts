@@ -779,17 +779,22 @@ export class RepoInsights {
         'log',
         `--format=${COMMIT_WITH_EMAIL_FORMAT}`,
         '--numstat',
-        '--no-renames',
+        '--find-renames',
         '--no-merges',
         '--no-ext-diff',
         '--no-textconv',
         ...args,
       ]).then(parseCommitsWithNumstat);
-    const [all, history] = await Promise.all([
+    const [all, baseHistory] = await Promise.all([
       numstatLog(`--max-count=${MAX_REVIEW_COMMITS + 1}`, `${baseCommit}..${headCommit}`),
       numstatLog(`--max-count=${MAX_COMMITS_SCANNED}`, sinceArg(opts.days, now), baseCommit),
     ]);
-    const changes = all.slice(0, MAX_REVIEW_COMMITS);
+    // Follow renames through the branch and base together, so a file's history on base counts
+    // under the name the branch gives it, even when the branch itself renames the file.
+    const reviewed = all.slice(0, MAX_REVIEW_COMMITS);
+    const followed = followRenames([...reviewed, ...baseHistory]);
+    const changes = followed.slice(0, reviewed.length);
+    const history = followed.slice(reviewed.length);
     // Branch commits first: they are usually the newest, so their names win.
     const nameOf = authorNames([...changes, ...history]);
 

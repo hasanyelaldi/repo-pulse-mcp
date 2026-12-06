@@ -399,6 +399,36 @@ describe('renames', () => {
     expect(result.hotspots[0]).toMatchObject({ changes: 4, fixes: 1, authors: 3 });
   });
 
+  it('counts history from before a rename in review_context', async () => {
+    const review = {
+      days: 30,
+      halfLifeDays: 90,
+      minShared: 2,
+      minDegree: 50,
+      maxFilesPerCommit: 30,
+      limit: 10,
+    };
+    // The branch changes lib/helpers.ts, which was src/util.ts for two of its three commits on base.
+    const edited = await insights.reviewContext(renameRepo.path, {
+      ...review,
+      base: 'HEAD~2',
+      head: 'HEAD',
+    });
+    expect(edited.files.find((f) => f.path === 'lib/helpers.ts')).toMatchObject({
+      changes: 3,
+      owner: 'Alice Example',
+    });
+
+    // The branch is the rename itself: one file under its new name, with its history.
+    const renamed = await insights.reviewContext(renameRepo.path, {
+      ...review,
+      base: 'HEAD~3',
+      head: 'HEAD~2',
+    });
+    expect(renamed.files.map((f) => [f.path, f.changes])).toEqual([['lib/helpers.ts', 2]]);
+    expect(renamed.reviewers.map((r) => r.author)).toEqual(['Bob Example']);
+  });
+
   it('counts knowledge from before a rename in knowledge_map', async () => {
     const result = await insights.knowledgeMap(renameRepo.path, {
       days: 30,
