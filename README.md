@@ -348,7 +348,9 @@ changed in `base..head`, read against the history of `base`:
 
 The changed files come from the non-merge commits in `base..head`, so a file that was changed and
 later changed back still counts. Commits touching more than `maxFilesPerCommit` files still count
-toward `changes` and `fixes`, but not toward ownership or coupling. Renames are not followed.
+toward `changes` and `fixes`, but not toward ownership or coupling. Renames are followed, on the
+branch and on base: a file's history counts under the name the branch gives it, even when the
+branch itself renames the file.
 
 ### `file_hotspots`
 
@@ -799,9 +801,9 @@ npx @modelcontextprotocol/inspector --cli node build/index.js -e REPO_PULSE_REPO
 
 - Activity, hotspot and contributor tools look at commits reachable from `HEAD`; work on unmerged
   branches is not counted.
-- Renames are not followed in `review_context` and `code_age`: a renamed file counts as new from
-  the rename on. `file_hotspots`, `change_coupling` and `knowledge_map` follow renames inside the
-  scanned `path`, but not into it from outside.
+- Renames are not followed in `code_age`: a renamed file counts as new from the rename on.
+  `file_hotspots`, `change_coupling` and `knowledge_map` follow renames inside the scanned `path`,
+  but not into it from outside.
 - Each session pays about 4k tokens for the tool definitions, so on simple one-off questions a
   shell can be cheaper (see [Benchmark](#benchmark)). [Choosing tools](#choosing-tools) cuts this
   to the groups you use.
