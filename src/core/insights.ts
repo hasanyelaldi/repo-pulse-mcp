@@ -983,7 +983,7 @@ export class RepoInsights {
         'log',
         `--format=${COMMIT_WITH_EMAIL_FORMAT}`,
         '--name-status',
-        '--no-renames',
+        '--find-renames',
         '--no-merges',
         '--no-ext-diff',
         `--max-count=${MAX_AGE_COMMITS}`,
@@ -1017,13 +1017,18 @@ export class RepoInsights {
       }
     }
 
+    // Follow renames back in time, as followRenames does, so a file keeps the age and author of
+    // its content. A pure move (R100) changes no code, so it does not count as a change.
+    const latest = new Map<string, string>();
     const seen = new Map<string, { last: Commit; commits: number }>();
     for (const commit of history) {
       for (const file of commit.files) {
-        if (!onHead.has(file.path)) continue;
-        const entry = seen.get(file.path);
+        const current = latest.get(file.path) ?? file.path;
+        if (file.from !== undefined) latest.set(file.from, current);
+        if (file.status === 'R100' || !onHead.has(current)) continue;
+        const entry = seen.get(current);
         if (entry) entry.commits += 1;
-        else seen.set(file.path, { last: commit, commits: 1 });
+        else seen.set(current, { last: commit, commits: 1 });
       }
     }
 

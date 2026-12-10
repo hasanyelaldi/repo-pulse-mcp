@@ -439,6 +439,10 @@ directly in it), oldest median first, which shows the parts of the code nobody w
 `inactiveDays`, merges included; `inactiveAuthorFiles` counts those files, a rough measure of
 knowledge that has left. People who commit under several names with one email are counted once.
 
+Renames are followed: a file keeps the age and author of its content across a rename, and a pure
+move (git reports 100% similarity) does not count as a change, so moving a directory does not make
+old code look new or credit it to whoever moved it. A move with edits counts as a change.
+
 Which files are on `HEAD` comes from additions and deletions along the first-parent history, so
 files that a merge added or deleted by itself are handled correctly. History is read up to 20,000
 commits; beyond that `scanTruncated` is `true` and files last changed before the cut-off are
@@ -801,9 +805,8 @@ npx @modelcontextprotocol/inspector --cli node build/index.js -e REPO_PULSE_REPO
 
 - Activity, hotspot and contributor tools look at commits reachable from `HEAD`; work on unmerged
   branches is not counted.
-- Renames are not followed in `code_age`: a renamed file counts as new from the rename on.
-  `file_hotspots`, `change_coupling` and `knowledge_map` follow renames inside the scanned `path`,
-  but not into it from outside.
+- With `path`, `file_hotspots`, `change_coupling`, `knowledge_map` and `code_age` follow renames
+  inside that path, but not into it from outside: a file moved in counts as new from the move on.
 - Each session pays about 4k tokens for the tool definitions, so on simple one-off questions a
   shell can be cheaper (see [Benchmark](#benchmark)). [Choosing tools](#choosing-tools) cuts this
   to the groups you use.

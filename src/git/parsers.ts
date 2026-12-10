@@ -40,9 +40,14 @@ export interface CommitWithFiles extends Commit {
 }
 
 export interface FileStatus {
-  /** git status letter: A (added), M (modified), D (deleted), T (type changed)... */
+  /**
+   * git status: A (added), M (modified), D (deleted), T (type changed)... With
+   * `--find-renames`, R followed by the similarity, e.g. R100 for a pure move.
+   */
   status: string;
   path: string;
+  /** The old path, for renames only. */
+  from?: string;
 }
 
 export interface CommitWithStatus extends Commit {
@@ -196,8 +201,8 @@ export function parseCommitsWithNumstat(stdout: string): CommitWithFiles[] {
 
 /**
  * Parses output produced with `--format=` {@link COMMIT_FORMAT} or
- * {@link COMMIT_WITH_EMAIL_FORMAT}, plus `--name-status --no-renames` (so
- * there are no two-path rename or copy lines).
+ * {@link COMMIT_WITH_EMAIL_FORMAT}, plus `--name-status`. Rename lines
+ * ("R100\told\tnew", from `--find-renames`) get the new path and `from`.
  */
 export function parseCommitsWithNameStatus(stdout: string): CommitWithStatus[] {
   const commits: CommitWithStatus[] = [];
@@ -211,6 +216,11 @@ export function parseCommitsWithNameStatus(stdout: string): CommitWithStatus[] {
     for (const line of statusLines) {
       // name-status lines are "<status>\t<path>"; the path may contain tabs.
       const [status = '', ...pathParts] = line.split('\t');
+      if (status.startsWith('R') && pathParts.length === 2) {
+        const [from = '', to = ''] = pathParts;
+        files.push({ status, path: to, from });
+        continue;
+      }
       const path = pathParts.join('\t');
       if (status.length === 0 || path.length === 0) continue;
       files.push({ status, path });

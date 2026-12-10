@@ -119,6 +119,20 @@ describe('parseCommitsWithNameStatus', () => {
     expect(a?.authorKey).toMatch(/^[0-9a-f]{16}$/);
     expect(b?.files).toEqual([]);
   });
+  it('reads rename lines as the new path with the old one in "from"', () => {
+    const out = [
+      `${R}${HASH_A}${F}aaaaaaa${F}Alice${F}2026-01-10T10:00:00Z${F}refactor: move`,
+      '',
+      'R100\tsrc/old.ts\tlib/new.ts',
+      'R087\ta.ts\tb.ts',
+      'M\tc.ts',
+    ].join('\n');
+    expect(parseCommitsWithNameStatus(out)[0]?.files).toEqual([
+      { status: 'R100', path: 'lib/new.ts', from: 'src/old.ts' },
+      { status: 'R087', path: 'b.ts', from: 'a.ts' },
+      { status: 'M', path: 'c.ts' },
+    ]);
+  });
 });
 
 describe('parseTags', () => {
