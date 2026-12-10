@@ -10,6 +10,7 @@ import {
   createMergeRepo,
   createFixtureRepo,
   createPlainDir,
+  createMoveRepo,
   createRenameRepo,
   createReviewRepo,
   createUnicodeRepo,
@@ -849,6 +850,28 @@ describe('author identity', () => {
 describe('codeAge', () => {
   const defaults = { inactiveDays: 180, minAgeDays: 0, limit: 20 };
 
+  it('keeps the age and author of code that was only moved', async () => {
+    const moveRepo = await createMoveRepo();
+    try {
+      const result = await insights.codeAge(moveRepo.path, defaults);
+      expect(result.files.find((f) => f.path === 'src/legacy.ts')).toMatchObject({
+        ageDays: 300,
+        lastAuthor: 'Carol Example',
+        lastAuthorActive: false,
+        commits: 1,
+      });
+      // Moved and edited in the same commit: a real change, so it counts.
+      expect(result.files.find((f) => f.path === 'src/edited.ts')).toMatchObject({
+        ageDays: 10,
+        lastAuthor: 'Alice Example',
+        commits: 2,
+      });
+      expect(result.inactiveAuthorFiles).toBe(1);
+    } finally {
+      await moveRepo.cleanup();
+    }
+  });
+
   it('ages the files on HEAD and summarizes them by directory', async () => {
     const result = await insights.codeAge(repo.path, defaults);
     expect(result).toMatchObject({
@@ -884,12 +907,14 @@ describe('codeAge', () => {
     expect(noJson.filesOnHead).toBe(3);
   });
 
-  it('leaves out deleted and renamed-away files', async () => {
+  it('leaves out renamed-away files and counts their history under the new name', async () => {
     const renameRepo = await createRenameRepo();
     try {
       const result = await insights.codeAge(renameRepo.path, defaults);
+      // Added and extended as src/util.ts, moved, then fixed as lib/helpers.ts; the move itself
+      // changes no code, so it is not one of the three commits.
       expect(result.files.map((f) => [f.path, f.ageDays, f.commits])).toEqual([
-        ['lib/helpers.ts', 2, 2],
+        ['lib/helpers.ts', 2, 3],
         ['NOTES.md', 1, 1],
       ]);
     } finally {

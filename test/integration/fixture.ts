@@ -206,6 +206,44 @@ export async function createRenameRepo(): Promise<TempRepo> {
 }
 
 /**
+ * Creates a history in which old code is moved to another directory (days before {@link NOW}):
+ *
+ *   300  chore: add legacy code             carol   (old/legacy.ts, old/edited.ts)
+ *    10  refactor: move old to src          alice   (old/ -> src/, edited.ts also changed)
+ *     5  docs: add readme                   alice   (README.md)
+ */
+export async function createMoveRepo(): Promise<TempRepo> {
+  const path = await realpath(await mkdtemp(join(tmpdir(), 'repo-pulse-move-')));
+  git(path, ['init', '--quiet', '--initial-branch=main']);
+
+  const code = (name: string) =>
+    Array.from({ length: 10 }, (_, i) => `export const ${name}${i} = ${i};\n`).join('');
+  await commit(path, {
+    daysAgo: 300,
+    by: 'carol',
+    subject: 'chore: add legacy code',
+    files: { 'old/legacy.ts': code('legacy'), 'old/edited.ts': code('edited') },
+  });
+  await mkdir(join(path, 'src'));
+  git(path, ['mv', 'old/legacy.ts', 'src/legacy.ts']);
+  git(path, ['mv', 'old/edited.ts', 'src/edited.ts']);
+  await commit(path, {
+    daysAgo: 10,
+    by: 'alice',
+    subject: 'refactor: move old to src',
+    files: { 'src/edited.ts': `${code('edited')}export const extra = true;\n` },
+  });
+  await commit(path, {
+    daysAgo: 5,
+    by: 'alice',
+    subject: 'docs: add readme',
+    files: { 'README.md': '# Moved\n' },
+  });
+
+  return { path, cleanup: () => rm(path, { recursive: true, force: true }) };
+}
+
+/**
  * Creates a history with files that change together (days before {@link NOW}):
  *
  *   9  feat: users api                     alice   (src/api.ts, test/api.test.ts, docs/api.md)
